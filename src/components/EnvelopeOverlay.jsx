@@ -1,21 +1,30 @@
 import { motion } from 'framer-motion';
-import { useState } from 'react';
-import Confetti from './Confetti';
+import { useEffect, useRef, useState } from 'react';
+import { wedding } from '../weddingConfig';
 
-const EnvelopeOverlay = ({ onReveal }) => {
+const EnvelopeOverlay = ({ onReveal, onPrepare, onStartReveal, guestOverride }) => {
   const [isRevealing, setIsRevealing] = useState(false);
+  const timerRef = useRef(null);
+  const displayGuest = (guestOverride ?? wedding.guest)?.trim() || null;
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleReveal = () => {
     if (isRevealing) return;
     setIsRevealing(true);
-    setTimeout(onReveal, 900);
+    onStartReveal?.();
+    timerRef.current = setTimeout(onReveal, 140);
   };
 
   return (
     <motion.div
       initial={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.05 }}
-      transition={{ duration: 1, ease: 'easeInOut' }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22, ease: 'easeOut' }}
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
       style={{ background: 'radial-gradient(ellipse at center, #100D06 0%, #070707 60%, #040404 100%)' }}
     >
@@ -28,15 +37,35 @@ const EnvelopeOverlay = ({ onReveal }) => {
       />
 
       <motion.div
-        initial={{ scale: 0.95, opacity: 1, y: 5 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        transition={{ duration: 1.2, ease: [0.34, 1.56, 0.64, 1] }}
-        className="relative z-10 flex flex-col items-center"
+        initial={{ scale: 0.98, opacity: 1 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
+        className={`relative z-10 flex flex-col items-center ${wedding.isHostMode ? 'pt-28 sm:pt-16' : ''}`}
       >
+
+        {displayGuest && (
+          <div className="mb-6 text-center px-4">
+            <p className="text-[9px] uppercase tracking-[0.38em] font-sans mb-1.5" style={{ color: 'rgba(212,175,55,0.62)' }}>
+              Specially For
+            </p>
+            <p
+              className="font-serif italic text-2xl sm:text-3xl leading-tight"
+              style={{
+                color: '#F5E6A3',
+                textShadow: '0 0 24px rgba(212,175,55,0.28)',
+              }}
+            >
+              {displayGuest}
+            </p>
+            <div className="w-20 h-px mx-auto mt-3" style={{ background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.45), transparent)' }} />
+          </div>
+        )}
 
         {/* The Envelope */}
         <motion.button
           onClick={handleReveal}
+          onPointerEnter={onPrepare}
+          onTouchStart={onPrepare}
           disabled={isRevealing}
           whileHover={!isRevealing ? { scale: 1.02, y: -4 } : {}}
           whileTap={!isRevealing ? { scale: 0.98 } : {}}
@@ -46,7 +75,7 @@ const EnvelopeOverlay = ({ onReveal }) => {
         >
           <div className="envelope-back" />
 
-          {/* Letter slides up */}
+          {/* Letter slides up; inner text stays concealed behind the seal until opening */}
           <motion.div
             className="envelope-letter"
             initial={false}
@@ -55,9 +84,14 @@ const EnvelopeOverlay = ({ onReveal }) => {
                 ? { y: '-65%', rotateX: -12, opacity: 1 }
                 : { y: 0, rotateX: 0, opacity: 1 }
             }
-            transition={{ duration: 0.8, delay: isRevealing ? 0.5 : 0, ease: [0.34, 1.56, 0.64, 1] }}
+            transition={{ duration: 0.24, delay: isRevealing ? 0.03 : 0, ease: 'easeOut' }}
           >
-            <div className="text-center px-3 py-1.5 w-full flex flex-col items-center justify-center">
+            <div
+              aria-hidden={!isRevealing}
+              className={`text-center px-3 py-1.5 w-full flex flex-col items-center justify-center transition-opacity duration-150 ${
+                isRevealing ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
               {/* Bismillah */}
               <p className="font-sans mb-1" style={{
                 fontSize: '10px',
@@ -76,8 +110,8 @@ const EnvelopeOverlay = ({ onReveal }) => {
                 <div className="h-px flex-1" style={{ background: 'linear-gradient(-90deg, transparent, rgba(100,70,10,0.35))' }} />
               </div>
 
-              <p style={{ color: 'rgba(50,35,5,0.45)', fontSize: '7px', letterSpacing: '0.35em', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', marginBottom: '3px' }}>
-                Wedding Invitation
+              <p style={{ color: 'rgba(50,35,5,0.55)', fontSize: '7px', letterSpacing: '0.35em', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', marginBottom: '3px' }}>
+                {displayGuest ? `For ${displayGuest}` : 'Wedding Invitation'}
               </p>
 
               {/* Couple names on letter */}
@@ -93,7 +127,7 @@ const EnvelopeOverlay = ({ onReveal }) => {
                 lineHeight: 1.1,
                 marginBottom: '3px',
               }}>
-                Nazir &amp; Aliya
+                {wedding.names}
               </p>
 
               {/* Bottom ornament */}
@@ -103,8 +137,8 @@ const EnvelopeOverlay = ({ onReveal }) => {
                 <div className="h-px flex-1" style={{ background: 'linear-gradient(-90deg, transparent, rgba(100,70,10,0.3))' }} />
               </div>
 
-              <p style={{ color: 'rgba(50,35,5,0.35)', fontSize: '6px', letterSpacing: '0.25em', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', marginTop: '3px' }}>
-                5 &amp; 6 December 2026
+              <p style={{ color: 'rgba(50,35,5,0.45)', fontSize: '6px', letterSpacing: '0.25em', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', marginTop: '3px' }}>
+                4, 5 &amp; 6 December 2026
               </p>
             </div>
           </motion.div>
@@ -117,7 +151,7 @@ const EnvelopeOverlay = ({ onReveal }) => {
             className="envelope-flap"
             initial={false}
             animate={isRevealing ? { rotateX: -178 } : { rotateX: 0 }}
-            transition={{ duration: 0.8, ease: [0.65, 0, 0.35, 1] }}
+            transition={{ duration: 0.24, ease: [0.65, 0, 0.35, 1] }}
             style={{ transformStyle: 'preserve-3d' }}
           />
 
@@ -142,19 +176,16 @@ const EnvelopeOverlay = ({ onReveal }) => {
             }}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.6 }}
+              initial={{ opacity: 1, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.5, duration: 0.8, ease: [0.34, 1.56, 0.64, 1] }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
             >
             <motion.div
               animate={isRevealing
-                ? { scale: [1, 1.8, 0], opacity: [1, 1, 0] }
+                ? { scale: 1.08, opacity: 1 }
                 : { scale: 1, opacity: 1 }
               }
-              transition={isRevealing
-                ? { duration: 1, delay: 0.2, ease: 'easeInOut' }
-                : { duration: 0.3 }
-              }
+              transition={{ duration: 0.18, ease: 'easeOut' }}
               style={{
                 filter: 'drop-shadow(0 0 20px rgba(212,175,55,0.7)) drop-shadow(0 0 40px rgba(212,175,55,0.3))'
               }}
@@ -211,9 +242,9 @@ const EnvelopeOverlay = ({ onReveal }) => {
 
         {/* Hint Text */}
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={{ opacity: 0.85 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 1, duration: 1 }}
+          transition={{ duration: 0.15 }}
           className="mt-10 text-center"
         >
           <motion.div
@@ -221,7 +252,7 @@ const EnvelopeOverlay = ({ onReveal }) => {
             transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
           >
             <p className="text-[11px] uppercase tracking-[0.5em] font-sans"
-              style={{ color: 'rgba(212,175,55,0.6)' }}>
+              style={{ color: 'rgba(212,175,55,0.78)' }}>
               {isRevealing ? 'Opening…' : 'Tap to Open'}
             </p>
             <div className="flex items-center justify-center gap-2 mt-3">
@@ -232,8 +263,6 @@ const EnvelopeOverlay = ({ onReveal }) => {
           </motion.div>
         </motion.div>
       </motion.div>
-
-      {isRevealing && <Confetti />}
     </motion.div>
   );
 };

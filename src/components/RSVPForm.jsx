@@ -1,10 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Send, Heart } from 'lucide-react';
+import { Send, Heart, Users, CalendarCheck } from 'lucide-react';
 import { submitRsvp } from '../lib/email';
 import { wedding } from '../weddingConfig';
 
 const STORAGE_KEY = 'wedding-rsvp';
+const EVENT_OPTIONS = ['All Events', 'Nikkah & Walima', 'Nikkah Only', 'Walima Only'];
+const GUEST_OPTIONS = [1, 2, 3, 4, 5, 6];
+
+const normalizeEvent = (val) => {
+  if (val === 'Both Events') return 'Nikkah & Walima';
+  return EVENT_OPTIONS.includes(val) ? val : 'All Events';
+};
 
 const loadSaved = () => {
   try {
@@ -17,9 +24,17 @@ const loadSaved = () => {
 };
 
 const RSVPForm = () => {
-  const [formData, setFormData] = useState(
-    () => loadSaved()?.form ?? { name: wedding.guest || '', attendance: 'attending', wishes: '' }
-  );
+  const [formData, setFormData] = useState(() => {
+    const saved = loadSaved()?.form;
+    const guestCount = Number(saved?.guests);
+    return {
+      name: saved?.name || wedding.guest || '',
+      attendance: saved?.attendance === 'declining' ? 'declining' : 'attending',
+      events: normalizeEvent(saved?.events),
+      guests: GUEST_OPTIONS.includes(guestCount) ? guestCount : 1,
+      wishes: saved?.wishes ?? '',
+    };
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   // "Submitted" is a real flag, never derived from mere presence of a draft,
   // so a plain refresh can't show the thank-you card for an unsent response.
@@ -28,17 +43,18 @@ const RSVPForm = () => {
 
   // Spam protection:
   // - honeypot: a hidden field only bots fill in (humans never see it)
-  // - startedAt: when the form mounted, so the server can reject instant submits.
-  //   Lazy-initialized inside an effect (not useRef(Date.now())) to satisfy the
-  //   React purity lint rule.
+  // - startedAt: lazy-initialized inside an effect (not useRef(Date.now()))
+  //   to satisfy the React purity lint rule.
   const [honeypot, setHoneypot] = useState('');
   const startedAtRef = useRef(null);
 
-  // Persist draft + submitted flag together; also stamp the form mount time
-  // once (used by the server's anti-bot min-time check)
   useEffect(() => {
     if (startedAtRef.current === null) startedAtRef.current = Date.now();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ form: formData, submitted }));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ form: formData, submitted }));
+    } catch {
+      /* ignore storage quota errors */
+    }
   }, [formData, submitted]);
 
   const handleSubmit = async (e) => {
@@ -47,24 +63,27 @@ const RSVPForm = () => {
     setIsSubmitting(true);
     setError(null);
 
-    // Honeypot check for spam protection
-    if (honeypot.trim().length > 0) {
+    // Honeypot & instant bot-submit check
+    const elapsedMs = startedAtRef.current ? Date.now() - startedAtRef.current : 1000;
+    if (honeypot.trim().length > 0 || elapsedMs < 400) {
       setIsSubmitting(false);
       setSubmitted(true);
       return;
     }
 
-    // Dispatch email notification via EmailJS
-    try {
-      const { error: submitError } = await submitRsvp(formData);
-      if (submitError) {
-        console.warn('EmailJS notification notice:', submitError);
-      }
-    } catch (err) {
-      console.warn('EmailJS notification notice:', err);
+    const { error: submitError } = await submitRsvp(formData);
+    setIsSubmitting(false);
+
+    if (submitError) {
+      const isRateLimit = submitError?.status === 429;
+      setError(
+        isRateLimit
+          ? 'Please wait a few seconds before sending an update.'
+          : 'Could not send your RSVP right now. Please check your connection and try again.'
+      );
+      return;
     }
 
-    setIsSubmitting(false);
     setSubmitted(true);
   };
 
@@ -91,9 +110,9 @@ const RSVPForm = () => {
     return (
       <div className="px-4 mb-20">
         <motion.div
-          initial={{ opacity: 0, scale: 0.92, y: 20 }}
+          initial={{ opacity: 0, scale: 0.94, y: 14 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
           className="glass-card p-10 rounded-3xl text-center"
           style={{
             background: 'linear-gradient(145deg, rgba(20,15,5,0.9) 0%, rgba(12,9,3,0.95) 100%)',
@@ -101,8 +120,8 @@ const RSVPForm = () => {
           }}
         >
           <motion.div
-            animate={{ scale: [1, 1.1, 1] }}
-            transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+            animate={{ scale: [1, 1.08, 1] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
             className="mx-auto mb-6 w-16 h-16 rounded-full flex items-center justify-center"
             style={{ background: 'rgba(212,175,55,0.08)', border: '1px solid rgba(212,175,55,0.25)' }}
           >
@@ -115,29 +134,32 @@ const RSVPForm = () => {
           >
             JazakAllah Khayr!
           </h3>
-          <p className="font-sans text-sm leading-relaxed mb-6" style={{ color: 'rgba(250,246,238,0.6)' }}>
+          <p className="font-sans text-sm leading-relaxed mb-4" style={{ color: 'rgba(250,246,238,0.7)' }}>
             {attending
               ? `Thank you ${(formData.name || '').split(' ')[0] || 'friend'}, we look forward to celebrating with you!`
               : `Thank you ${(formData.name || '').split(' ')[0] || 'friend'}, we'll miss you — your kind wishes mean the world.`}
           </p>
+          {attending && (
+            <p className="text-[10px] uppercase tracking-[0.25em] font-sans mb-6" style={{ color: 'rgba(212,175,55,0.65)' }}>
+              {formData.events} · {formData.guests} {formData.guests === 1 ? 'Guest' : 'Guests'}
+            </p>
+          )}
           {formData.wishes && (
             <div
               className="mb-6 px-4 py-3 rounded-xl text-sm font-serif italic"
               style={{
                 background: 'rgba(212,175,55,0.05)',
                 border: '1px solid rgba(212,175,55,0.1)',
-                color: 'rgba(250,246,238,0.7)',
+                color: 'rgba(250,246,238,0.75)',
               }}
             >
               &ldquo;{formData.wishes}&rdquo;
             </div>
           )}
           <button
+            type="button"
             onClick={() => setSubmitted(false)}
-            className="text-[9px] uppercase tracking-widest font-sans transition-colors"
-            style={{ color: 'rgba(212,175,55,0.4)' }}
-            onMouseEnter={(e) => (e.target.style.color = 'rgba(212,175,55,0.7)')}
-            onMouseLeave={(e) => (e.target.style.color = 'rgba(212,175,55,0.4)')}
+            className="text-[10px] uppercase tracking-widest font-sans transition-colors text-gold/50 hover:text-gold/80"
           >
             Change Response
           </button>
@@ -149,10 +171,10 @@ const RSVPForm = () => {
   return (
     <div className="px-4 mb-20">
       <motion.div
-        initial={{ opacity: 0, y: 30 }}
+        initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.35, ease: 'easeOut' }}
         className="glass-card rounded-3xl overflow-hidden"
         style={{
           background: 'linear-gradient(145deg, rgba(20,15,5,0.9) 0%, rgba(12,9,3,0.95) 100%)',
@@ -160,10 +182,10 @@ const RSVPForm = () => {
         }}
       >
         {/* Header */}
-        <div className="px-8 pt-8 pb-6 text-center" style={{ borderBottom: '1px solid rgba(212,175,55,0.07)' }}>
+        <div className="px-6 sm:px-8 pt-8 pb-6 text-center" style={{ borderBottom: '1px solid rgba(212,175,55,0.07)' }}>
           <div className="flex items-center justify-center gap-2 mb-2">
             <div className="h-px w-8" style={{ background: 'rgba(212,175,55,0.3)' }} />
-            <Heart size={12} style={{ color: 'rgba(212,175,55,0.5)' }} />
+            <Heart size={12} style={{ color: 'rgba(212,175,55,0.55)' }} />
             <div className="h-px w-8" style={{ background: 'rgba(212,175,55,0.3)' }} />
           </div>
           <h3
@@ -177,12 +199,12 @@ const RSVPForm = () => {
           >
             RSVP
           </h3>
-          <p className="text-[10px] uppercase tracking-widest font-sans" style={{ color: 'rgba(250,246,238,0.35)' }}>
+          <p className="text-[10px] uppercase tracking-widest font-sans" style={{ color: 'rgba(250,246,238,0.48)' }}>
             Kindly respond by December 1, 2026
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-8 py-8 space-y-6">
+        <form onSubmit={handleSubmit} className="px-6 sm:px-8 py-8 space-y-6">
           {/* Honeypot — visually hidden; only bots fill this in */}
           <input
             type="text"
@@ -200,7 +222,7 @@ const RSVPForm = () => {
             <label
               htmlFor="rsvp-name"
               className="block text-[9px] uppercase tracking-[0.25em] mb-2 font-sans"
-              style={{ color: 'rgba(212,175,55,0.55)' }}
+              style={{ color: 'rgba(212,175,55,0.65)' }}
             >
               Your Full Name
             </label>
@@ -230,7 +252,7 @@ const RSVPForm = () => {
           <div>
             <label
               className="block text-[9px] uppercase tracking-[0.25em] mb-3 font-sans"
-              style={{ color: 'rgba(212,175,55,0.55)' }}
+              style={{ color: 'rgba(212,175,55,0.65)' }}
             >
               Will you attend?
             </label>
@@ -259,12 +281,12 @@ const RSVPForm = () => {
                   }}
                 >
                   <p
-                    className="text-sm font-serif"
-                    style={{ color: formData.attendance === opt.value ? '#D4AF37' : 'rgba(250,246,238,0.6)' }}
+                    className="text-base font-serif"
+                    style={{ color: formData.attendance === opt.value ? '#D4AF37' : 'rgba(250,246,238,0.65)' }}
                   >
                     {opt.label}
                   </p>
-                  <p className="text-[9px] font-sans mt-0.5" style={{ color: 'rgba(250,246,238,0.3)' }}>
+                  <p className="text-[10px] font-sans mt-0.5" style={{ color: 'rgba(250,246,238,0.42)' }}>
                     {opt.sub}
                   </p>
                 </motion.button>
@@ -272,12 +294,79 @@ const RSVPForm = () => {
             </div>
           </div>
 
+          {/* Events & Guest count when attending */}
+          {formData.attendance === 'attending' && (
+            <div className="space-y-5">
+              <div>
+                <label
+                  className="flex items-center gap-1.5 text-[9px] uppercase tracking-[0.25em] mb-2.5 font-sans"
+                  style={{ color: 'rgba(212,175,55,0.65)' }}
+                >
+                  <CalendarCheck size={11} />
+                  <span>Events Attending</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {EVENT_OPTIONS.map((evt) => {
+                    const active = formData.events === evt;
+                    return (
+                      <button
+                        key={evt}
+                        type="button"
+                        onClick={() => update('events', evt)}
+                        aria-pressed={active}
+                        className="py-2.5 px-2 rounded-xl text-[11px] font-sans transition-all"
+                        style={{
+                          background: active ? 'rgba(212,175,55,0.13)' : 'rgba(212,175,55,0.03)',
+                          border: active ? '1px solid rgba(212,175,55,0.45)' : '1px solid rgba(212,175,55,0.1)',
+                          color: active ? '#F5E6A3' : 'rgba(250,246,238,0.6)',
+                        }}
+                      >
+                        {evt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  className="flex items-center gap-1.5 text-[9px] uppercase tracking-[0.25em] mb-2.5 font-sans"
+                  style={{ color: 'rgba(212,175,55,0.65)' }}
+                >
+                  <Users size={11} />
+                  <span>Number of Guests</span>
+                </label>
+                <div className="grid grid-cols-6 gap-2">
+                  {GUEST_OPTIONS.map((count) => {
+                    const active = Number(formData.guests) === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => update('guests', count)}
+                        aria-pressed={active}
+                        className="py-2.5 rounded-xl text-xs font-sans tabular-nums transition-all"
+                        style={{
+                          background: active ? 'rgba(212,175,55,0.13)' : 'rgba(212,175,55,0.03)',
+                          border: active ? '1px solid rgba(212,175,55,0.45)' : '1px solid rgba(212,175,55,0.1)',
+                          color: active ? '#F5E6A3' : 'rgba(250,246,238,0.6)',
+                        }}
+                      >
+                        {count === 6 ? '6+' : count}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Wishes */}
           <div>
             <label
               htmlFor="rsvp-wishes"
               className="block text-[9px] uppercase tracking-[0.25em] mb-2 font-sans"
-              style={{ color: 'rgba(212,175,55,0.55)' }}
+              style={{ color: 'rgba(212,175,55,0.65)' }}
             >
               Your Blessing &amp; Wishes
             </label>
@@ -305,8 +394,12 @@ const RSVPForm = () => {
           {error && (
             <p
               role="alert"
-              className="text-xs font-sans text-center"
-              style={{ color: 'rgba(244,130,110,0.9)' }}
+              className="text-xs font-sans text-center px-3 py-2 rounded-xl"
+              style={{
+                color: '#FCA5A5',
+                background: 'rgba(239,68,68,0.1)',
+                border: '1px solid rgba(239,68,68,0.25)',
+              }}
             >
               {error}
             </p>

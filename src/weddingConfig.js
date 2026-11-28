@@ -2,10 +2,13 @@
 //  WEDDING CONFIG
 // ═══════════════════════════════════════════════════════════════
 
-const guestParam =
-  typeof window !== 'undefined'
-    ? new URLSearchParams(window.location.search).get('guest')
-    : null;
+const searchParams =
+  typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+
+const guestParam = searchParams?.get('guest')?.trim() || null;
+const isHostMode =
+  typeof window !== 'undefined' &&
+  window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/nazirhost';
 
 export const wedding = {
   // ── Couple ──
@@ -20,19 +23,25 @@ export const wedding = {
   brideFather: 'Abdul Salam Ibrahim Dhapa',
   brideMother: 'Nasim Abdul Salam Dhapa',
 
-  // ── Events ──
-  nikkahDateISO: '2026-12-05T16:30:00',
-  walimahDateISO: '2026-12-06T10:00:00',
+  // ── Events (IST +05:30 so countdown & calendar are accurate worldwide) ──
+  meetupDateISO: '2026-12-04T20:30:00+05:30',
+  nikkahDateISO: '2026-12-05T13:30:00+05:30',
+  walimahDateISO: '2026-12-06T10:00:00+05:30',
 
-  // Countdown targets the first event (Nikkah)
-  dateISO: '2026-12-05T16:30:00',
-  displayDate: '5th & 6th December 2026',
-  displayTime: 'After Asr',
+  // Countdown targets the Nikkah ceremony
+  dateISO: '2026-12-05T13:30:00+05:30',
+  displayDate: '4th, 5th & 6th December 2026',
+  displayTime: 'After Dhur · 1:30 PM',
+  meetupDurationHours: 3,
   durationHours: 4,
+  walimahDurationHours: 4,
 
-  // ── Venue ──
+  // ── Venue & Contact ──
   venue: 'At Home',
+  locationShort: 'Himmatnagar, Gujarat',
   address: 'Aman House, Opposite Ammar Bin Yasin Masjid, Ilol Talav, Himmatnagar, Sabarkantha, Gujarat',
+  contactPhone: '9979039558',
+  contactPhoneHref: 'tel:+919979039558',
   // Embed URL — exact coordinates: 23.6498716, 72.893228
   mapsEmbedUrl:
     'https://maps.google.com/maps?q=23.6498716,72.893228&t=&z=17&ie=UTF8&iwloc=&output=embed',
@@ -47,7 +56,8 @@ export const wedding = {
 
   // ── Schedule ──
   schedule: [
-    { date: '5 Dec', time: 'After Asar', event: 'Nikkah Ceremony', desc: 'The sacred union' },
+    { date: '4 Dec', time: 'After Isha · 8:30 PM', event: 'Tea Party & Friends Meetup', desc: 'Warm evening gathering at home' },
+    { date: '5 Dec', time: 'After Dhur · 1:30 PM', event: 'Nikkah Ceremony', desc: 'The sacred union' },
     { date: '6 Dec', time: '10:00 AM', event: 'Walima Reception', desc: 'Festive feast & celebrations' },
   ],
 
@@ -56,6 +66,7 @@ export const wedding = {
 
   // ── Guest ──
   guest: guestParam,
+  isHostMode,
 
   // ── Quranic Quote ──
   quote:

@@ -5,10 +5,10 @@ import { motion } from 'framer-motion';
 const GiftSection = () => {
   return (
     <motion.section
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      transition={{ duration: 0.8 }}
+      transition={{ duration: 0.35, ease: 'easeOut' }}
       className="px-4 mb-12"
     >
       <div className="glass-card p-8 rounded-3xl text-center">

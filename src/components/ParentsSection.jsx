@@ -2,11 +2,11 @@ import { motion } from 'framer-motion';
 import { wedding } from '../weddingConfig';
 
 const cardAnim = {
-  hidden: { opacity: 0, y: 18 },
+  hidden: { opacity: 0, y: 14 },
   show: (i) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.8, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.35, delay: i * 0.06, ease: 'easeOut' },
   }),
 };
 
@@ -73,7 +73,7 @@ const ParentsSection = () => (
       initial={{ opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      transition={{ duration: 0.8 }}
+      transition={{ duration: 0.35, ease: 'easeOut' }}
       className="flex items-center justify-center gap-3 mb-6"
     >
       <div className="h-px flex-1" style={{ background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.35))' }} />

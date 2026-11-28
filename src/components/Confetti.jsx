@@ -4,15 +4,15 @@ import { motion } from 'framer-motion';
 // Each piece is anchored at screen-center via left/top and animated
 // outward with numeric pixel offsets so framer-motion interpolates smoothly.
 const COLORS = ['#F3E5AB', '#D4AF37', '#FDFBF7', '#B38728', '#FBF5B7', '#AA771C'];
-const PIECES = Array.from({ length: 60 }, () => {
+const PIECES = Array.from({ length: 40 }, () => {
   const angle = Math.random() * Math.PI * 2;
   const dist = 80 + Math.random() * 220;
   return {
     x: Math.cos(angle) * dist,
     y: Math.sin(angle) * dist,
     size: 5 + Math.random() * 7,
-    duration: 1.4 + Math.random() * 1.2,
-    delay: Math.random() * 0.35,
+    duration: 0.7 + Math.random() * 0.6,
+    delay: Math.random() * 0.12,
     rotate: Math.random() * 720 - 360,
     color: COLORS[Math.floor(Math.random() * COLORS.length)],
   };

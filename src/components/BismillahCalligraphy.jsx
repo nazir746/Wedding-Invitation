@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { isBismillahReady } from '../lib/preload';
 
 const BismillahCalligraphy = () => {
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => isBismillahReady());
 
   return (
     <div className="relative flex flex-col items-center justify-center my-4 z-20 min-h-[140px]">
@@ -19,10 +20,12 @@ const BismillahCalligraphy = () => {
       <img
         src="/assets/bismillah.png"
         alt="Bismillah ir-Rahman ir-Rahim"
+        width="260"
+        height="242"
         decoding="async"
         fetchPriority="high"
         onLoad={() => setLoaded(true)}
-        className={`transition-opacity duration-700 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+        className={`transition-opacity duration-150 ${loaded ? 'opacity-100' : 'opacity-0'}`}
         style={{
           width: '260px',
           height: 'auto',
@@ -35,7 +38,7 @@ const BismillahCalligraphy = () => {
         }}
       />
 
-      {/* Empty space placeholder while image decodes */}
+      {/* Spinner only shown if image was not already decoded during envelope phase */}
       {!loaded && (
         <div className="absolute inset-0 z-10 flex items-center justify-center">
           <div className="w-8 h-8 border-2 border-gold/30 border-t-gold/70 rounded-full animate-spin" />

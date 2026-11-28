@@ -21,12 +21,8 @@ export default {
         emerald: '#064E3B',
       },
       fontFamily: {
-        serif: ['"Playfair Display"', 'serif'],
+        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
         sans: ['Inter', 'sans-serif'],
-      },
-      backgroundImage: {
-        'islamic-pattern': "url('/assets/pattern.png')",
-        'archway': "url('/assets/archway.png')",
       },
       animation: {
         'glow': 'glow 2s ease-in-out infinite alternate',

@@ -1,5 +1,3 @@
-import emailjs from '@emailjs/browser';
-
 // EmailJS — sends the RSVP email straight from the browser. No backend, no
 // storage. Your Gmail credentials live on EmailJS's servers (connected in
 // their dashboard); the browser only holds a public key, so nothing secret
@@ -16,14 +14,7 @@ const SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID || 'service_khgode4';
 const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || 'template_ytbtgkh';
 const PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || 'Pmu2M5oKU8bLLFS1l';
 
-// Browser-side rate limiting (EmailJS built-in): at most one send per 5s per
-// browser. Safe to call repeatedly — init is idempotent.
-if (PUBLIC_KEY) {
-  emailjs.init({
-    publicKey: PUBLIC_KEY,
-    limitRate: { id: 'wedding-rsvp', throttle: 5000 },
-  });
-}
+let initialized = false;
 
 // Send the RSVP details to your inbox via EmailJS (no backend, no storage).
 // Returns { data, error } — error carries a .status/.text when the API rejects.
@@ -33,6 +24,25 @@ export const submitRsvp = async (payload) => {
   }
 
   try {
+    const { default: emailjs } = await import('@emailjs/browser');
+
+    // Browser-side rate limiting (EmailJS built-in): at most one send per 5s per
+    // browser. Lazy-loaded so @emailjs/browser stays off the critical initial bundle.
+    if (!initialized) {
+      emailjs.init({
+        publicKey: PUBLIC_KEY,
+        limitRate: { id: 'wedding-rsvp', throttle: 5000 },
+      });
+      initialized = true;
+    }
+
+    const guestCount = Number(payload.guests) > 1 ? `${payload.guests} Guests` : '1 Guest';
+    const eventText = payload.events ? ` — ${payload.events}` : '';
+    const attendanceLabel =
+      payload.attendance === 'attending'
+        ? `InshaAllah attending${eventText} (${guestCount})`
+        : 'Regretfully declining';
+
     const response = await emailjs.send(
       SERVICE_ID,
       TEMPLATE_ID,
@@ -41,7 +51,7 @@ export const submitRsvp = async (payload) => {
         to_name: 'Nazir & Aliya',
         from_name: payload.name,
         name: payload.name,
-        attendance: payload.attendance === 'attending' ? 'InshaAllah attending' : 'Regretfully declining',
+        attendance: attendanceLabel,
         wishes: payload.wishes ?? '',
         created_at: new Date().toLocaleString('en-GB', {
           day: 'numeric',

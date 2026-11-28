@@ -1,12 +1,17 @@
-import { useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CalendarPlus, MapPin, Share2, MessageCircle, Check, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { wedding } from '../weddingConfig';
 
-const toCalendarDate = (iso) => {
-  const d = new Date(iso);
+const toCalendarUTC = (iso, offsetHours = 0) => {
+  const d = new Date(new Date(iso).getTime() + offsetHours * 3600 * 1000);
   const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}00`;
+  return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}T${p(d.getUTCHours())}${p(d.getUTCMinutes())}00Z`;
+};
+
+const getCleanShareUrl = () => {
+  if (typeof window === 'undefined') return '';
+  return new URL('/', window.location.origin).toString();
 };
 
 const ActionBtn = ({ href, onClick, icon: Icon, label, isState }) => {
@@ -17,7 +22,7 @@ const ActionBtn = ({ href, onClick, icon: Icon, label, isState }) => {
         style={{ background: 'rgba(212,175,55,0.08)', border: '1px solid rgba(212,175,55,0.18)' }}>
         <Icon size={16} style={{ color: isState ? '#6EE7B7' : '#D4AF37' }} />
       </div>
-      <span className="text-[9px] uppercase tracking-widest font-sans" style={{ color: 'rgba(250,246,238,0.6)', letterSpacing: '0.15em' }}>
+      <span className="text-[9px] uppercase tracking-widest font-sans" style={{ color: 'rgba(250,246,238,0.68)', letterSpacing: '0.15em' }}>
         {label}
       </span>
     </div>
@@ -31,7 +36,7 @@ const ActionBtn = ({ href, onClick, icon: Icon, label, isState }) => {
   );
 
   return (
-    <motion.button onClick={onClick}
+    <motion.button type="button" onClick={onClick}
       whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.97 }}>
       {base}
     </motion.button>
@@ -40,44 +45,84 @@ const ActionBtn = ({ href, onClick, icon: Icon, label, isState }) => {
 
 const ActionsBar = () => {
   const [copied, setCopied] = useState(false);
-  const icsRef = useRef(null);
 
-  const start = toCalendarDate(wedding.dateISO);
-  const end = toCalendarDate(
-    new Date(new Date(wedding.dateISO).getTime() + wedding.durationHours * 3600 * 1000).toISOString()
+  const meetupStart = toCalendarUTC(wedding.meetupDateISO);
+  const meetupEnd = toCalendarUTC(wedding.meetupDateISO, wedding.meetupDurationHours);
+  const nikkahStart = toCalendarUTC(wedding.nikkahDateISO);
+  const nikkahEnd = toCalendarUTC(wedding.nikkahDateISO, wedding.durationHours);
+  const walimahStart = toCalendarUTC(wedding.walimahDateISO);
+  const walimahEnd = toCalendarUTC(wedding.walimahDateISO, wedding.walimahDurationHours);
+
+  const title = encodeURIComponent(`${wedding.names} — Wedding Celebration`);
+  const details = encodeURIComponent(
+    `Join us to celebrate the wedding of ${wedding.names}.\nTea Party & Friends Meetup: Fri 4 Dec (After Isha · 8:30 PM, At Home)\nNikkah: Sat 5 Dec (After Dhur · 1:30 PM)\nWalima: Sun 6 Dec (10:00 AM)\n${wedding.hashtag}`
   );
-
-  const title = encodeURIComponent(`${wedding.names} — Wedding`);
-  const details = encodeURIComponent(`Join us to celebrate the wedding of ${wedding.names}. ${wedding.hashtag}`);
   const location = encodeURIComponent(`${wedding.venue}, ${wedding.address}`);
-  const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}&location=${location}`;
+  const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${nikkahStart}/${nikkahEnd}&details=${details}&location=${location}`;
 
-  const icsUrl = useMemo(() => {
+  const handleDownloadIcs = () => {
+    const dtStamp = toCalendarUTC(wedding.nikkahDateISO);
     const content = [
-      'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT',
-      `SUMMARY:${wedding.names} Wedding`, `DTSTART:${start}`, `DTEND:${end}`,
-      `LOCATION:${wedding.venue}, ${wedding.address}`, `DESCRIPTION:${wedding.hashtag}`,
-      'END:VEVENT', 'END:VCALENDAR',
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Nazir & Aliya//Wedding Invitation//EN',
+      'BEGIN:VEVENT',
+      'UID:meetup-20261204@nazir-and-aliya',
+      `DTSTAMP:${dtStamp}`,
+      `SUMMARY:${wedding.names} — Tea Party & Friends Meetup`,
+      `DTSTART:${meetupStart}`,
+      `DTEND:${meetupEnd}`,
+      `LOCATION:${wedding.venue}, ${wedding.address}`,
+      `DESCRIPTION:Tea Party & Friends Meetup (After Isha · 8:30 PM) · ${wedding.hashtag}`,
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:nikkah-20261205@nazir-and-aliya',
+      `DTSTAMP:${dtStamp}`,
+      `SUMMARY:${wedding.names} — Nikkah Ceremony`,
+      `DTSTART:${nikkahStart}`,
+      `DTEND:${nikkahEnd}`,
+      `LOCATION:${wedding.venue}, ${wedding.address}`,
+      `DESCRIPTION:Nikkah Ceremony (After Dhur · 1:30 PM) · ${wedding.hashtag}`,
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:walima-20261206@nazir-and-aliya',
+      `DTSTAMP:${dtStamp}`,
+      `SUMMARY:${wedding.names} — Walima Reception`,
+      `DTSTART:${walimahStart}`,
+      `DTEND:${walimahEnd}`,
+      `LOCATION:${wedding.venue}, ${wedding.address}`,
+      `DESCRIPTION:Walima Reception (10:00 AM) · ${wedding.hashtag}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
     ].join('\r\n');
-    return URL.createObjectURL(new Blob([content], { type: 'text/calendar' }));
-  }, [start, end]);
 
-  const shareText = `*Wedding Invitation: ${wedding.names}*\n*Date:* ${wedding.displayDate}\n*Location:* Himmatnagar, Gujarat`;
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${wedding.names}-wedding.ics`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const shareText = `*Wedding Invitation: ${wedding.names}*\n*Date:* ${wedding.displayDate}\n*Location:* ${wedding.locationShort}`;
 
   const handleShare = async () => {
+    const shareUrl = getCleanShareUrl();
     if (navigator.share) {
-      try { await navigator.share({ title: wedding.names, text: shareText, url: window.location.href }); }
+      try { await navigator.share({ title: wedding.names, text: shareText, url: shareUrl }); }
       catch { /* user cancelled */ }
     } else {
       try {
-        await navigator.clipboard.writeText(`${shareText}\n${window.location.href}`);
+        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
         setCopied(true);
         setTimeout(() => setCopied(false), 2500);
       } catch { /* ignore */ }
     }
   };
 
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(`${window.location.href}\n\n${shareText}`)}`;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(`${getCleanShareUrl()}\n\n${shareText}`)}`;
 
   return (
     <div className="mb-10">
@@ -85,7 +130,7 @@ const ActionsBar = () => {
         <ActionBtn href={gcalUrl} icon={CalendarPlus} label="Google Calendar" />
         <ActionBtn href={wedding.mapsDirectionsUrl} icon={MapPin} label="Get Directions" />
         <ActionBtn onClick={handleShare} icon={copied ? Check : Share2} label={copied ? 'Link Copied!' : 'Share Invite'} isState={copied} />
-        <ActionBtn onClick={() => icsRef.current?.click()} icon={Download} label="Apple / Outlook Cal" />
+        <ActionBtn onClick={handleDownloadIcs} icon={Download} label="Apple / Outlook Cal" />
       </div>
 
       <motion.a
@@ -94,15 +139,13 @@ const ActionsBar = () => {
         className="mt-3 flex items-center justify-center gap-2 py-3 rounded-2xl text-[10px] uppercase tracking-widest font-sans transition-all"
         style={{
           background: 'rgba(37,211,102,0.06)',
-          border: '1px solid rgba(37,211,102,0.15)',
-          color: 'rgba(37,211,102,0.7)',
+          border: '1px solid rgba(37,211,102,0.18)',
+          color: 'rgba(37,211,102,0.82)',
         }}
       >
         <MessageCircle size={13} />
         Share on WhatsApp
       </motion.a>
-
-      <a href={icsUrl} download={`${wedding.names}-wedding.ics`} ref={icsRef} className="hidden" tabIndex={-1} aria-hidden="true" />
     </div>
   );
 };

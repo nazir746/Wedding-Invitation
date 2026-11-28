@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { getWeekendPhase } from '../lib/countdown';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -21,56 +22,73 @@ const CountdownBox = ({ value, label }) => (
   </div>
 );
 
-const Countdown = ({ targetDate }) => {
-  const [timeLeft, setTimeLeft] = useState(null);
-  const [hasReached, setHasReached] = useState(false);
+const Countdown = ({ targetDate, walimahDate, meetupDate }) => {
+  const [state, setState] = useState(() =>
+    getWeekendPhase(Date.now(), targetDate, walimahDate, meetupDate)
+  );
 
   useEffect(() => {
-    const tick = () => {
-      const now = new Date().getTime();
-      const distance = new Date(targetDate).getTime() - now;
-      if (distance < 0) {
-        setHasReached(true);
-        return;
-      }
-      setHasReached(false);
-      setTimeLeft({
-        days: Math.floor(distance / 86400000),
-        hours: Math.floor((distance % 86400000) / 3600000),
-        minutes: Math.floor((distance % 3600000) / 60000),
-        seconds: Math.floor((distance % 60000) / 1000),
-      });
-    };
-    tick();
-    const t = setInterval(tick, 1000);
+    const t = setInterval(() => {
+      setState(getWeekendPhase(Date.now(), targetDate, walimahDate, meetupDate));
+    }, 1000);
     return () => clearInterval(t);
-  }, [targetDate]);
+  }, [targetDate, walimahDate, meetupDate]);
 
-  if (hasReached)
+  if (state.phase !== 'countdown') {
     return (
-      <p
-        className="font-serif italic text-center"
-        style={{ color: 'rgba(212,175,55,0.8)', fontSize: '1.1rem' }}
+      <div
+        className="w-full max-w-sm mx-auto px-5 py-4 rounded-2xl text-center"
+        style={{
+          background: 'linear-gradient(145deg, rgba(24,18,6,0.92) 0%, rgba(14,10,3,0.96) 100%)',
+          border: '1px solid rgba(212,175,55,0.28)',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
+        }}
       >
-        Alhamdulillah — the celebration is here!
-      </p>
+        <p
+          className="text-[9px] uppercase tracking-[0.35em] font-sans mb-1.5"
+          style={{ color: 'rgba(212,175,55,0.65)' }}
+        >
+          {state.badge}
+        </p>
+        <p
+          className="font-serif italic text-lg sm:text-xl leading-snug"
+          style={{ color: '#F5E6A3' }}
+        >
+          {state.message}
+        </p>
+      </div>
     );
+  }
 
   return (
-    <div className="flex justify-center items-center gap-1.5 sm:gap-3 md:gap-5 w-full max-w-full">
-      <CountdownBox value={timeLeft?.days ?? 0} label="Days" />
-      <div className="self-start pt-2 text-xl sm:text-2xl font-thin" style={{ color: 'rgba(212,175,55,0.25)' }}>
-        :
+    <div className="flex flex-col items-center w-full max-w-full">
+      {state.preBadge && (
+        <p
+          className="text-[10px] uppercase tracking-[0.25em] font-sans mb-4 px-3.5 py-1 rounded-full"
+          style={{
+            color: '#F5E6A3',
+            background: 'rgba(212,175,55,0.08)',
+            border: '1px solid rgba(212,175,55,0.25)',
+          }}
+        >
+          {state.preBadge}
+        </p>
+      )}
+      <div className="flex justify-center items-center gap-1.5 sm:gap-3 md:gap-5 w-full max-w-full">
+        <CountdownBox value={state.timeLeft?.days ?? 0} label="Days" />
+        <div className="self-start pt-2 text-xl sm:text-2xl font-thin" style={{ color: 'rgba(212,175,55,0.25)' }}>
+          :
+        </div>
+        <CountdownBox value={state.timeLeft?.hours ?? 0} label="Hours" />
+        <div className="self-start pt-2 text-xl sm:text-2xl font-thin" style={{ color: 'rgba(212,175,55,0.25)' }}>
+          :
+        </div>
+        <CountdownBox value={state.timeLeft?.minutes ?? 0} label="Mins" />
+        <div className="self-start pt-2 text-xl sm:text-2xl font-thin" style={{ color: 'rgba(212,175,55,0.25)' }}>
+          :
+        </div>
+        <CountdownBox value={state.timeLeft?.seconds ?? 0} label="Secs" />
       </div>
-      <CountdownBox value={timeLeft?.hours ?? 0} label="Hours" />
-      <div className="self-start pt-2 text-xl sm:text-2xl font-thin" style={{ color: 'rgba(212,175,55,0.25)' }}>
-        :
-      </div>
-      <CountdownBox value={timeLeft?.minutes ?? 0} label="Mins" />
-      <div className="self-start pt-2 text-xl sm:text-2xl font-thin" style={{ color: 'rgba(212,175,55,0.25)' }}>
-        :
-      </div>
-      <CountdownBox value={timeLeft?.seconds ?? 0} label="Secs" />
     </div>
   );
 };
