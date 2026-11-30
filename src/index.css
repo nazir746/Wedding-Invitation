@@ -177,28 +177,6 @@ input, select, textarea, button {
   box-shadow: 0 0 20px rgba(212,175,55,0.1);
 }
 
-/* ── Form Inputs ──────────────────────────────────────────────────── */
-.luxury-input {
-  background: rgba(212,175,55,0.03);
-  border: 1px solid rgba(212,175,55,0.15);
-  border-radius: 12px;
-  color: #FAF6EE;
-  transition: all 0.3s ease;
-  width: 100%;
-  padding: 14px 16px;
-}
-
-.luxury-input:focus {
-  outline: none;
-  border-color: rgba(212,175,55,0.5);
-  box-shadow: 0 0 0 3px rgba(212,175,55,0.06), 0 0 20px rgba(212,175,55,0.1);
-  background: rgba(212,175,55,0.05);
-}
-
-.luxury-input::placeholder {
-  color: rgba(250, 246, 238, 0.3);
-}
-
 /* ── Flower Shower Petals ─────────────────────────────────────────── */
 .flower-petal {
   position: absolute;

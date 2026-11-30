@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion';
 import Countdown from './Countdown';
 import BentoGrid from './BentoGrid';
-import RSVPForm from './RSVPForm';
 import OrnamentDivider from './OrnamentDivider';
 import ActionsBar from './ActionsBar';
 import GiftSection from './GiftSection';
@@ -256,9 +255,6 @@ const InvitationContent = ({ guestOverride }) => {
         <ActionsBar />
         <GiftSection />
       </div>
-
-      <OrnamentDivider />
-      <RSVPForm />
     </section>
 
     {/* Footer */}
