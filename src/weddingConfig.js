@@ -2,13 +2,16 @@
 //  WEDDING CONFIG
 // ═══════════════════════════════════════════════════════════════
 
+import { sanitizeGuestName } from './lib/share.js';
+
 const searchParams =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+const pathname =
+  typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '').toLowerCase() : '';
 
-const guestParam = searchParams?.get('guest')?.trim() || null;
+const guestParam = sanitizeGuestName(searchParams?.get('guest') || '') || null;
 const isHostMode =
-  typeof window !== 'undefined' &&
-  window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/nazirhost';
+  /^\/nazirhost(?:\.html|\/index\.html)?$/i.test(pathname) || (searchParams?.has('host') ?? false);
 
 export const wedding = {
   // ── Couple ──

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CalendarPlus, MapPin, Share2, MessageCircle, Check, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { wedding } from '../weddingConfig';
+import { buildActionSharePayload, copyTextToClipboard } from '../lib/share';
 
 const toCalendarUTC = (iso, offsetHours = 0) => {
   const d = new Date(new Date(iso).getTime() + offsetHours * 3600 * 1000);
@@ -107,22 +108,20 @@ const ActionsBar = () => {
   };
 
   const shareText = `*Wedding Invitation: ${wedding.names}*\n*Date:* ${wedding.displayDate}\n*Location:* ${wedding.locationShort}`;
+  const getActionPayload = (url) => buildActionSharePayload({ shareUrl: url, shareText });
 
   const handleShare = async () => {
     const shareUrl = getCleanShareUrl();
     if (navigator.share) {
       try { await navigator.share({ title: wedding.names, text: shareText, url: shareUrl }); }
       catch { /* user cancelled */ }
-    } else {
-      try {
-        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      } catch { /* ignore */ }
+    } else if (await copyTextToClipboard(getActionPayload(shareUrl))) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
     }
   };
 
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(`${getCleanShareUrl()}\n\n${shareText}`)}`;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(getActionPayload(getCleanShareUrl()))}`;
 
   return (
     <div className="mb-10">

@@ -44,12 +44,12 @@ const EnvelopeOverlay = ({ onReveal, onPrepare, onStartReveal, guestOverride }) 
       >
 
         {displayGuest && (
-          <div className="mb-6 text-center px-4">
+          <div className="mb-6 text-center px-4 max-w-[92vw] sm:max-w-md">
             <p className="text-[9px] uppercase tracking-[0.38em] font-sans mb-1.5" style={{ color: 'rgba(212,175,55,0.62)' }}>
               Specially For
             </p>
             <p
-              className="font-serif italic text-2xl sm:text-3xl leading-tight"
+              className="font-serif italic text-2xl sm:text-3xl leading-tight break-words"
               style={{
                 color: '#F5E6A3',
                 textShadow: '0 0 24px rgba(212,175,55,0.28)',
@@ -110,7 +110,7 @@ const EnvelopeOverlay = ({ onReveal, onPrepare, onStartReveal, guestOverride }) 
                 <div className="h-px flex-1" style={{ background: 'linear-gradient(-90deg, transparent, rgba(100,70,10,0.35))' }} />
               </div>
 
-              <p style={{ color: 'rgba(50,35,5,0.55)', fontSize: '7px', letterSpacing: '0.35em', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', marginBottom: '3px' }}>
+              <p className="truncate max-w-full px-1" style={{ color: 'rgba(50,35,5,0.55)', fontSize: '7px', letterSpacing: '0.35em', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', marginBottom: '3px' }}>
                 {displayGuest ? `For ${displayGuest}` : 'Wedding Invitation'}
               </p>
 

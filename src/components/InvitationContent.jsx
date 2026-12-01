@@ -81,7 +81,7 @@ const InvitationContent = ({ guestOverride }) => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.2 }}
-            className="font-serif italic mb-3"
+            className="font-serif italic mb-3 max-w-full px-2 break-words"
             style={{ color: 'rgba(212,175,55,0.8)', fontSize: '1.1rem' }}
           >
             Dear {displayGuest},

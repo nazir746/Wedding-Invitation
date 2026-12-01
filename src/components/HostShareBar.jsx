@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { Copy, Check, MessageCircle, UserPlus, X } from 'lucide-react';
 import { wedding } from '../weddingConfig';
+import {
+  buildHostSharePayload,
+  copyTextToClipboard,
+  sanitizeGuestName,
+} from '../lib/share';
 
 const buildGuestInviteUrl = (guestName) => {
   if (typeof window === 'undefined') return '';
   const url = new URL('/', window.location.origin);
-  const trimmed = guestName.trim();
+  const trimmed = sanitizeGuestName(guestName);
   if (trimmed) url.searchParams.set('guest', trimmed);
   return url.toString();
 };
@@ -16,19 +21,19 @@ const HostShareBar = ({ guestName, onChangeGuest }) => {
 
   if (hidden) return null;
 
-  const trimmed = guestName.trim();
+  const trimmed = sanitizeGuestName(guestName);
   const inviteUrl = buildGuestInviteUrl(trimmed);
-  const greetingLine = trimmed ? `Assalamu Alaikum ${trimmed},\n\n` : '';
-  const message = `${greetingLine}*Wedding Invitation: ${wedding.names}*\n*Date:* ${wedding.displayDate}\n*Location:* ${wedding.locationShort}`;
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(`${inviteUrl}\n\n${message}`)}`;
+  const sharePayload = buildHostSharePayload({
+    inviteUrl,
+    guestName: trimmed,
+    wedding,
+  });
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(sharePayload)}`;
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
+    if (await copyTextToClipboard(sharePayload)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* ignore */
     }
   };
 

@@ -87,3 +87,23 @@
 - `npm run lint`: passed (`eslint .`, exit code `0`).
 - `npm run build`: passed (`dist/assets/index-Bt-Iac3D.js` `397.12 kB`, `dist/assets/es-DaAWlbeh.js` `3.49 kB`, `dist/assets/index-qEXTpjEx.css` `21.55 kB`).
 - Headless Chrome (`1262x704` desktop + `360x740` mobile): `0` console/network errors, `duplicateIds: []`, `smallTargets: []`, `legacyNormalized: "true"`, `horizOverflow: false`.
+
+
+---
+
+## 2026-12-01 — WhatsApp Envelope Preview, Copy/Send Share Parity & Route Hardening
+
+### Root Causes Identified
+1. **Preview Thumbnail & Metadata Alignment (`index.html`, `public/wa-preview.jpg`)**:
+   - `public/wa-preview.jpg` held the `600x315` progressive (`isProgressive: true`) seal image instead of the baseline (`progressive: false`) `600x600` black damask envelope & wax-seal artwork.
+   - `index.html` declared `og:image:height="315"`, lacked `<link rel="canonical">` and `<link rel="image_src">`, and used `property="twitter:..."` instead of `name="twitter:..."`.
+2. **Copy vs Direct Send Mismatch (`src/components/HostShareBar.jsx`, `src/components/ActionsBar.jsx`)**:
+   - `HostShareBar` `Copy` copied only `inviteUrl` while `Send` sent `${inviteUrl}\n\n${message}`.
+   - `ActionsBar` clipboard fallback placed the URL at the bottom (`${shareText}\n${shareUrl}`) instead of line 1 (`${shareUrl}\n\n${shareText}`).
+3. **Host Route `.html` & Guest Name Edge Cases (`src/weddingConfig.js`, `src/components/EnvelopeOverlay.jsx`, `src/components/InvitationContent.jsx`)**:
+   - `isHostMode` did not match static fallback paths `/nazirhost.html` or `/nazirhost/index.html`, and control chars / long guest names lacked sanitization & wrapping guards.
+
+### Fixes Applied
+- Updated `scripts/optimize-assets.mjs` (`buildWaPreviewJpg`) to generate `public/wa-preview.jpg` (`51,407 B`, `600x600`, `progressive=false`) from `3d9aec8:public/assets/seal.png` and aligned `index.html` OG, `canonical`, `image_src`, and Twitter tags.
+- Added `src/lib/share.js` (`sanitizeGuestName`, `copyTextToClipboard`, `buildHostSharePayload`, `buildActionSharePayload`) and wired `HostShareBar.jsx` & `ActionsBar.jsx` so both Copy and WhatsApp Send emit identical URL-first payloads.
+- Updated `weddingConfig.js` (`/nazirhost.html` / `/nazirhost/index.html` + `sanitizeGuestName`) and added `break-words` / `truncate` wrapping guards on `EnvelopeOverlay.jsx` & `InvitationContent.jsx`.
