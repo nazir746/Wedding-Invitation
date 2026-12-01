@@ -119,6 +119,9 @@ const HostShareBar = ({ guestName, onChangeGuest }) => {
         <p className="mt-2 text-[10px] font-sans truncate text-cream/45" title={inviteUrl}>
           {inviteUrl}
         </p>
+        <p className="mt-0.5 text-[9px] font-sans text-gold/55 leading-tight">
+          Phone tip: Use Copy &amp; paste (or add a space after link in WhatsApp) and wait 1–2s for the preview card to load.
+        </p>
       </div>
     </div>
   );
