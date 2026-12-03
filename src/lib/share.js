@@ -58,7 +58,7 @@ const formatInvitationMessageBody = ({ greetingLine, selectedEvents, wedding }) 
   const contact = formatContactPhone(wedding.contactPhone);
 
   return [
-    `${greetingLine}With the blessings of Allah, we warmly invite you & your family to celebrate the wedding of *${wedding.names}*.`,
+    `${greetingLine}With the blessings of Allah, we warmly invite you to celebrate the wedding of *${wedding.names}*.`,
     `${scheduleHeading}\n${eventLines}`,
     `*Venue:* ${wedding.address}\n*Contact:* ${contact}`,
     'Kindly tap the link above to view your personal invitation & venue directions.',
