@@ -129,6 +129,31 @@
 
 ### Verification
 - `npm run lint`: passed (`eslint .`, exit code `0`).
-- `npm run build`: passed (`vite build`, `dist/assets/index-DFricImC.js` `395.56 kB`, `dist/assets/index-DA9Bbn7P.css` `22.37 kB`).
+- `npm run build`: passed (`vite build`, `dist/assets/index-CXegD8WF.js` `395.54 kB`, `dist/assets/index-DA9Bbn7P.css` `22.37 kB`).
 - Unit tests (`test_wedding_unit.mjs`): passed (`ALL UNIT TESTS PASSED`).
 - Headless Chrome E2E (`test_wedding_e2e.py`): passed across `/nazirhost` (`360x740` mobile), `?i=` guest view (`1280x800` desktop), and root `/` (`360x740` mobile) with `0` console/page errors and `0` horizontal overflow.
+
+
+---
+
+## 2026-12-03 — Phone WhatsApp Preview Failure & Lag Investigation + Sharing UX Fixes
+
+### Root Causes Identified
+1. **Carrier Routing Drop on `172.67.175.121` (Jio Cellular India)**:
+   - Because WhatsApp link previews are fetched directly by the sender's phone over cellular data, DNS resolving `wedding-invitation.nazir-and-aliya.workers.dev` to `172.67.175.121` (timed out at `21.03s`, `TcpTestSucceeded: False` on Jio) caused mobile preview fetches to time out or stall even when `104.21.17.107` returned `200 OK`.
+2. **`wa.me/?text=` Deep-Link Prefill Does Not Trigger Auto-Preview**:
+   - Clicking `Send` (`https://wa.me/?text=...`) populates the WhatsApp composer without triggering input/paste URL-preview detection until the user edits the URL and waits.
+3. **Secondary OG & Payload Boundary Friction (`index.html`, `src/lib/share.js`, `src/components/HostShareBar.jsx`)**:
+   - Hardcoded root `<meta property="og:url">` and `<meta name="twitter:url">` in `index.html` differed from shared `?i=` URLs.
+   - `${inviteUrl}\n\n${message}` placed `\n\n` immediately after `?i=` with no trailing space, and `HostShareBar` lacked a quick URL-only `Copy Link` / mobile `Share Card` (`navigator.share({ title, url })`) control.
+
+### Fixes Applied
+- Reordered `og:title`, `og:description`, and `og:image` first in `index.html` and removed static root-only `og:url` and `twitter:url` tags.
+- Updated `buildHostSharePayload` and `buildActionSharePayload` in `src/lib/share.js` to append a trailing space after the URL on line 1 (`${inviteUrl} \n\n...`).
+- Added `Copy Link` and touch-mobile `Share Card` (`navigator.share` URL-only share) plus clear Jio/wait-time guidance in `src/components/HostShareBar.jsx`.
+
+### Verification
+- `npm run lint`: passed (`eslint .`, exit code `0`).
+- `npm run build`: passed (`vite build`, `dist/index.html` `4.28 kB`, `dist/assets/index-DU1NnxVm.js` `396.52 kB`, `dist/assets/index-DYzQxGXY.css` `22.40 kB`).
+- Unit tests (`test_wedding_unit.mjs`): passed (`ALL UNIT TESTS PASSED`).
+- Headless Chrome E2E (`test_wedding_e2e.py`): passed across `360x740` mobile (including touch `Share Card`), `1280x800` desktop, and root `/` (`0` errors, `0` horizontal overflow).

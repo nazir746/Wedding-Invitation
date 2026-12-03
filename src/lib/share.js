@@ -66,14 +66,14 @@ const formatInvitationMessageBody = ({ greetingLine, selectedEvents, wedding }) 
 };
 
 /**
- * Build the WhatsApp/clipboard share message with the invite URL on line 1
- * so WhatsApp renders the Open Graph preview card for both Copy and Send.
+ * Build the WhatsApp/clipboard share message with the invite URL + trailing space on line 1
+ * so WhatsApp tokenizes the URL boundary cleanly for both Copy and Send.
  */
 export const buildHostSharePayload = ({ inviteUrl, guestName, selectedEvents, wedding }) => {
   const trimmed = sanitizeGuestName(guestName);
   const greetingLine = trimmed ? `Assalamu Alaikum *${trimmed}*,\n\n` : 'Assalamu Alaikum,\n\n';
   const message = formatInvitationMessageBody({ greetingLine, selectedEvents, wedding });
-  return `${inviteUrl}\n\n${message}`;
+  return `${inviteUrl} \n\n${message}`;
 };
 
 /**
@@ -87,4 +87,4 @@ export const buildActionShareMessage = ({ selectedEvents, wedding }) =>
   });
 
 export const buildActionSharePayload = ({ shareUrl, shareText }) =>
-  `${shareUrl}\n\n${shareText}`;
+  `${shareUrl} \n\n${shareText}`;

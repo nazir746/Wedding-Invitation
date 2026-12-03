@@ -15,6 +15,12 @@ const buildGuestInviteUrl = (guestName, selectedEventIds) => {
   });
 };
 
+const isMobileShareCapable = () => {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
+  if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) return true;
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+};
+
 const HostShareBar = ({
   guestName,
   onChangeGuest,
@@ -22,7 +28,9 @@ const HostShareBar = ({
   onChangeEventIds,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const canShareCard = isMobileShareCapable();
 
   const selectedEvents = getSelectedEvents(selectedEventIds);
   const isAllSelected = selectedEvents.length === ALL_EVENT_IDS.length;
@@ -57,6 +65,23 @@ const HostShareBar = ({
     if (await copyTextToClipboard(sharePayload)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleCopyLinkOnly = async () => {
+    if (await copyTextToClipboard(inviteUrl)) {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
+
+  const handleShareCard = async () => {
+    try {
+      await navigator.share({ title: `${wedding.names} — Wedding Invitation`, url: inviteUrl });
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        await handleCopyLinkOnly();
+      }
     }
   };
 
@@ -219,11 +244,29 @@ const HostShareBar = ({
           </div>
         </div>
 
-        <p className="mt-2 text-[10px] font-sans truncate text-cream/45" title={inviteUrl}>
-          {inviteUrl}
-        </p>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 text-[10px] font-sans truncate text-cream/45" title={inviteUrl}>
+            {inviteUrl}
+          </p>
+          {canShareCard && (
+            <button
+              type="button"
+              onClick={handleShareCard}
+              className="text-[9px] uppercase tracking-wider font-sans text-gold/85 hover:text-gold flex-shrink-0 underline whitespace-nowrap"
+            >
+              Share Card
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleCopyLinkOnly}
+            className="text-[9px] uppercase tracking-wider font-sans text-gold/75 hover:text-gold flex-shrink-0 whitespace-nowrap"
+          >
+            {copiedLink ? 'Link Copied' : 'Copy Link'}
+          </button>
+        </div>
         <p className="mt-0.5 text-[9px] font-sans text-gold/55 leading-tight">
-          Phone tip: Use Copy &amp; paste (or add a space after link in WhatsApp) and wait 1–2s for the preview card to load.
+          Phone preview: Tap Copy &amp; wait 2–3s in WhatsApp before Send (or tap link end + Space in Send). On Jio data, switch network/Wi-Fi if workers.dev preview stalls.
         </p>
       </div>
     </div>
