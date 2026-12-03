@@ -107,3 +107,28 @@
 - Updated `scripts/optimize-assets.mjs` (`buildWaPreviewJpg`) to generate `public/wa-preview.jpg` (`51,407 B`, `600x600`, `progressive=false`) from `3d9aec8:public/assets/seal.png` and aligned `index.html` OG, `canonical`, `image_src`, and Twitter tags.
 - Added `src/lib/share.js` (`sanitizeGuestName`, `copyTextToClipboard`, `buildHostSharePayload`, `buildActionSharePayload`) and wired `HostShareBar.jsx` & `ActionsBar.jsx` so both Copy and WhatsApp Send emit identical URL-first payloads.
 - Updated `weddingConfig.js` (`/nazirhost.html` / `/nazirhost/index.html` + `sanitizeGuestName`) and added `break-words` / `truncate` wrapping guards on `EnvelopeOverlay.jsx` & `InvitationContent.jsx`.
+
+
+---
+
+## 2026-12-03 — Date / Function Selector & Structured WhatsApp Invitation Message
+
+### Root Causes / Gaps Identified
+1. **No Date / Event Filtering in Host Link Builder (`src/components/HostShareBar.jsx`, `src/weddingConfig.js`)**:
+   - `/nazirhost` only allowed setting `?guest=...` and always displayed/shared all three events (`4 Dec`, `5 Dec`, `6 Dec`).
+   - `InvitationContent.jsx`, `EnvelopeOverlay.jsx`, `Countdown.jsx`, `BentoGrid.jsx`, and `ActionsBar.jsx` read hardcoded event arrays or static date strings instead of filtering by selected events.
+2. **Minimal WhatsApp Share Message (`src/lib/share.js`, `src/components/ActionsBar.jsx`)**:
+   - `buildHostSharePayload` and `buildActionShareMessage` emitted only `Nazir & Aliya`, `displayDate`, and `locationShort`, omitting per-event dates/times, warm invitation phrasing, venue address, contact number, and a link-open prompt.
+
+### Fixes Applied
+- Added `src/lib/inviteToken.js` and `src/lib/events.js` to encode/decode compact `?i=` invite tokens (guest name + selected events bitmask) and strip `/nazirhost` paths, with fallback support for legacy `?guest=` and `?events=` parameters.
+- Centralized canonical `EVENTS` (`meetup`, `nikkah`, `walima`) in `src/weddingConfig.js` and wired `hostEventIds` state in `src/App.jsx`.
+- Added the **Select Dates / Functions** selector (`4 Dec · Tea Party`, `5 Dec · Nikkah`, `6 Dec · Walima`), `Select All` button, and `Preview` collapse pill in `src/components/HostShareBar.jsx`.
+- Updated `src/components/EnvelopeOverlay.jsx`, `src/components/InvitationContent.jsx`, `src/lib/countdown.js`, `src/components/Countdown.jsx`, `src/components/BentoGrid.jsx`, and `src/components/ActionsBar.jsx` to render, count down to, export (`.ics` / Google Calendar), and share only the selected dates.
+- Upgraded `src/lib/share.js` (`buildHostSharePayload`, `buildActionShareMessage`) so both `Copy` and WhatsApp `Send` share an identical URL-first, warm, formatted invitation listing the selected event dates/times, full venue address, contact (`+91 9979039558`), and tap-link call to action.
+
+### Verification
+- `npm run lint`: passed (`eslint .`, exit code `0`).
+- `npm run build`: passed (`vite build`, `dist/assets/index-DFricImC.js` `395.56 kB`, `dist/assets/index-DA9Bbn7P.css` `22.37 kB`).
+- Unit tests (`test_wedding_unit.mjs`): passed (`ALL UNIT TESTS PASSED`).
+- Headless Chrome E2E (`test_wedding_e2e.py`): passed across `/nazirhost` (`360x740` mobile), `?i=` guest view (`1280x800` desktop), and root `/` (`360x740` mobile) with `0` console/page errors and `0` horizontal overflow.

@@ -1,23 +1,45 @@
-// Pure multi-phase weekend helper anchored to IST (+05:30).
-export const getWeekendPhase = (now, targetDate, walimahDate, meetupDate) => {
-  const nikkahMs = new Date(targetDate).getTime();
-  const meetupDayStartMs = meetupDate
-    ? new Date('2026-12-04T00:00:00+05:30').getTime()
-    : nikkahMs - 37.5 * 3600 * 1000;
-  const nikkahDayStartMs = new Date('2026-12-05T00:00:00+05:30').getTime();
-  const walimahDayStartMs = walimahDate
-    ? new Date('2026-12-06T00:00:00+05:30').getTime()
-    : nikkahMs + 10.5 * 3600 * 1000;
-  const walimahDayEndMs = new Date('2026-12-06T23:59:59+05:30').getTime();
+// Pure multi-phase celebration countdown helper anchored to IST (+05:30).
+const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 
-  const distance = nikkahMs - now;
+const toIstDateKey = (ms) => new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
+
+const istEndOfDayMs = (dateISO) => {
+  const datePart = toIstDateKey(new Date(dateISO).getTime());
+  return new Date(`${datePart}T23:59:59+05:30`).getTime();
+};
+
+const formatTimePhrase = (time) => (/^\d/.test(time) ? `at ${time}` : `· ${time}`);
+
+/**
+ * Compute countdown or active-celebration weekend banner for the selected events.
+ */
+export const getCelebrationPhase = (now, selectedEvents, fallbackEvents = []) => {
+  const list = selectedEvents?.length ? selectedEvents : fallbackEvents;
+  if (!list.length) {
+    return { phase: 'countdown', preBadge: null, timeLeft: { days: 0, hours: 0, minutes: 0, seconds: 0 } };
+  }
+
+  const primary = list.find((e) => e.id === 'nikkah') || list[0];
+  const primaryMs = new Date(primary.dateISO).getTime();
+  const distance = primaryMs - now;
 
   if (distance >= 0) {
+    const nowKey = toIstDateKey(now);
+    const primaryKey = toIstDateKey(primaryMs);
     let preBadge = null;
-    if (now >= nikkahDayStartMs) {
-      preBadge = 'Nikkah Day · After Dhur at 1:30 PM';
-    } else if (now >= meetupDayStartMs) {
-      preBadge = 'Celebrations Begin Tonight · Tea Party at 8:30 PM';
+
+    if (nowKey === primaryKey) {
+      preBadge = `${primary.title} Today ${formatTimePhrase(primary.time)}`;
+    } else {
+      const earlierToday = list.find(
+        (ev) =>
+          ev.id !== primary.id &&
+          new Date(ev.dateISO).getTime() < primaryMs &&
+          toIstDateKey(new Date(ev.dateISO).getTime()) === nowKey
+      );
+      if (earlierToday) {
+        preBadge = `Celebrations Begin Tonight · ${earlierToday.shortLabel} ${formatTimePhrase(earlierToday.time)}`;
+      }
     }
 
     return {
@@ -32,28 +54,41 @@ export const getWeekendPhase = (now, targetDate, walimahDate, meetupDate) => {
     };
   }
 
-  if (now < walimahDayStartMs) {
+  const remaining = list.filter((e) => now <= istEndOfDayMs(e.dateISO));
+  if (remaining.length === 0) {
     return {
-      phase: 'nikkah',
-      badge: 'Celebrations Underway',
-      message: 'Celebrations Underway · Walima Tomorrow at 10:00 AM',
+      phase: 'completed',
+      badge: 'Alhamdulillah',
+      message: 'Alhamdulillah — Thank you for blessing our union',
       timeLeft: null,
     };
   }
 
-  if (now <= walimahDayEndMs) {
-    return {
-      phase: 'walima',
-      badge: 'Celebrations Underway',
-      message: 'Celebrations Underway · Walima Today at 10:00 AM',
-      timeLeft: null,
-    };
+  const nextEv = remaining[0];
+  const nowKey = toIstDateKey(now);
+  const tomorrowKey = toIstDateKey(now + 86400000);
+  const nextKey = toIstDateKey(new Date(nextEv.dateISO).getTime());
+
+  let message;
+  if (nowKey === nextKey) {
+    const followUp = remaining[1];
+    if (followUp && toIstDateKey(new Date(followUp.dateISO).getTime()) === tomorrowKey) {
+      message = `Celebrations Underway · ${followUp.shortLabel} Tomorrow ${formatTimePhrase(followUp.time)}`;
+    } else if (nextEv.id === 'walima') {
+      message = `Celebrations Underway · Walima Today ${formatTimePhrase(nextEv.time)}`;
+    } else {
+      message = `Celebrations Underway · ${nextEv.title} Today ${formatTimePhrase(nextEv.time)}`;
+    }
+  } else if (nextKey === tomorrowKey) {
+    message = `Celebrations Underway · ${nextEv.shortLabel} Tomorrow ${formatTimePhrase(nextEv.time)}`;
+  } else {
+    message = `Celebrations Underway · ${nextEv.title} (${nextEv.shortDate} · ${nextEv.time})`;
   }
 
   return {
-    phase: 'completed',
-    badge: 'Alhamdulillah',
-    message: 'Alhamdulillah — Thank you for blessing our union',
+    phase: nextEv.id,
+    badge: 'Celebrations Underway',
+    message,
     timeLeft: null,
   };
 };

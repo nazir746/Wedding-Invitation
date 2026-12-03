@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { CalendarPlus, MapPin, Share2, MessageCircle, Check, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { wedding } from '../weddingConfig';
-import { buildActionSharePayload, copyTextToClipboard } from '../lib/share';
+import { ALL_EVENT_IDS, buildInviteUrl } from '../lib/events';
+import {
+  buildActionShareMessage,
+  buildActionSharePayload,
+  copyTextToClipboard,
+} from '../lib/share';
 
 const toCalendarUTC = (iso, offsetHours = 0) => {
   const d = new Date(new Date(iso).getTime() + offsetHours * 3600 * 1000);
@@ -10,9 +15,15 @@ const toCalendarUTC = (iso, offsetHours = 0) => {
   return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}T${p(d.getUTCHours())}${p(d.getUTCMinutes())}00Z`;
 };
 
-const getCleanShareUrl = () => {
+const getCleanShareUrl = (selectedEvents) => {
   if (typeof window === 'undefined') return '';
-  return new URL('/', window.location.origin).toString();
+  return buildInviteUrl({
+    origin: window.location.origin,
+    pathname: window.location.pathname,
+    guestName: '',
+    selectedEventIds: selectedEvents.map((e) => e.id),
+    allEventIds: ALL_EVENT_IDS,
+  });
 };
 
 const ActionBtn = ({ href, onClick, icon: Icon, label, isState }) => {
@@ -44,56 +55,47 @@ const ActionBtn = ({ href, onClick, icon: Icon, label, isState }) => {
   );
 };
 
-const ActionsBar = () => {
+const ActionsBar = ({ selectedEvents }) => {
   const [copied, setCopied] = useState(false);
+  const events = selectedEvents?.length ? selectedEvents : wedding.events;
+  const primaryEvent = events.find((e) => e.id === 'nikkah') || events[0];
 
-  const meetupStart = toCalendarUTC(wedding.meetupDateISO);
-  const meetupEnd = toCalendarUTC(wedding.meetupDateISO, wedding.meetupDurationHours);
-  const nikkahStart = toCalendarUTC(wedding.nikkahDateISO);
-  const nikkahEnd = toCalendarUTC(wedding.nikkahDateISO, wedding.durationHours);
-  const walimahStart = toCalendarUTC(wedding.walimahDateISO);
-  const walimahEnd = toCalendarUTC(wedding.walimahDateISO, wedding.walimahDurationHours);
-
-  const title = encodeURIComponent(`${wedding.names} — Wedding Celebration`);
+  const gcalStart = toCalendarUTC(primaryEvent.dateISO);
+  const gcalEnd = toCalendarUTC(primaryEvent.dateISO, primaryEvent.durationHours);
+  const title = encodeURIComponent(
+    events.length === 1
+      ? `${wedding.names} — ${primaryEvent.title}`
+      : `${wedding.names} — Wedding Celebration`
+  );
+  const detailsLines = events.map(
+    (ev) => `${ev.title}: ${ev.dayLabel} (${ev.time} · ${ev.venueShort})`
+  );
   const details = encodeURIComponent(
-    `Join us to celebrate the wedding of ${wedding.names}.\nTea Party & Friends Meetup: Fri 4 Dec (After Isha · 8:30 PM, At Home)\nNikkah: Sat 5 Dec (After Dhur · 1:30 PM)\nWalima: Sun 6 Dec (10:00 AM)\n${wedding.hashtag}`
+    `Join us to celebrate the wedding of ${wedding.names}.\n${detailsLines.join('\n')}\n${wedding.hashtag}`
   );
   const location = encodeURIComponent(`${wedding.venue}, ${wedding.address}`);
-  const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${nikkahStart}/${nikkahEnd}&details=${details}&location=${location}`;
+  const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${gcalStart}/${gcalEnd}&details=${details}&location=${location}`;
 
   const handleDownloadIcs = () => {
-    const dtStamp = toCalendarUTC(wedding.nikkahDateISO);
+    const dtStamp = toCalendarUTC(primaryEvent.dateISO);
     const content = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Nazir & Aliya//Wedding Invitation//EN',
-      'BEGIN:VEVENT',
-      'UID:meetup-20261204@nazir-and-aliya',
-      `DTSTAMP:${dtStamp}`,
-      `SUMMARY:${wedding.names} — Tea Party & Friends Meetup`,
-      `DTSTART:${meetupStart}`,
-      `DTEND:${meetupEnd}`,
-      `LOCATION:${wedding.venue}, ${wedding.address}`,
-      `DESCRIPTION:Tea Party & Friends Meetup (After Isha · 8:30 PM) · ${wedding.hashtag}`,
-      'END:VEVENT',
-      'BEGIN:VEVENT',
-      'UID:nikkah-20261205@nazir-and-aliya',
-      `DTSTAMP:${dtStamp}`,
-      `SUMMARY:${wedding.names} — Nikkah Ceremony`,
-      `DTSTART:${nikkahStart}`,
-      `DTEND:${nikkahEnd}`,
-      `LOCATION:${wedding.venue}, ${wedding.address}`,
-      `DESCRIPTION:Nikkah Ceremony (After Dhur · 1:30 PM) · ${wedding.hashtag}`,
-      'END:VEVENT',
-      'BEGIN:VEVENT',
-      'UID:walima-20261206@nazir-and-aliya',
-      `DTSTAMP:${dtStamp}`,
-      `SUMMARY:${wedding.names} — Walima Reception`,
-      `DTSTART:${walimahStart}`,
-      `DTEND:${walimahEnd}`,
-      `LOCATION:${wedding.venue}, ${wedding.address}`,
-      `DESCRIPTION:Walima Reception (10:00 AM) · ${wedding.hashtag}`,
-      'END:VEVENT',
+      `PRODID:-//${wedding.names}//Wedding Invitation//EN`,
+      ...events.flatMap((ev) => {
+        const compactDate = ev.dateISO.slice(0, 10).replace(/-/g, '');
+        return [
+          'BEGIN:VEVENT',
+          `UID:${ev.id}-${compactDate}@nazir-and-aliya`,
+          `DTSTAMP:${dtStamp}`,
+          `SUMMARY:${wedding.names} — ${ev.title}`,
+          `DTSTART:${toCalendarUTC(ev.dateISO)}`,
+          `DTEND:${toCalendarUTC(ev.dateISO, ev.durationHours)}`,
+          `LOCATION:${wedding.venue}, ${wedding.address}`,
+          `DESCRIPTION:${ev.title} (${ev.time}) · ${wedding.hashtag}`,
+          'END:VEVENT',
+        ];
+      }),
       'END:VCALENDAR',
     ].join('\r\n');
 
@@ -107,11 +109,11 @@ const ActionsBar = () => {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const shareText = `*Wedding Invitation: ${wedding.names}*\n*Date:* ${wedding.displayDate}\n*Location:* ${wedding.locationShort}`;
+  const shareText = buildActionShareMessage({ selectedEvents: events, wedding });
   const getActionPayload = (url) => buildActionSharePayload({ shareUrl: url, shareText });
 
   const handleShare = async () => {
-    const shareUrl = getCleanShareUrl();
+    const shareUrl = getCleanShareUrl(events);
     if (navigator.share) {
       try { await navigator.share({ title: wedding.names, text: shareText, url: shareUrl }); }
       catch { /* user cancelled */ }
@@ -121,7 +123,7 @@ const ActionsBar = () => {
     }
   };
 
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(getActionPayload(getCleanShareUrl()))}`;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(getActionPayload(getCleanShareUrl(events)))}`;
 
   return (
     <div className="mb-10">

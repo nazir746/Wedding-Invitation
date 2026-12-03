@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { getWeekendPhase } from '../lib/countdown';
+import { wedding } from '../weddingConfig';
+import { getCelebrationPhase } from '../lib/countdown';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -22,17 +23,17 @@ const CountdownBox = ({ value, label }) => (
   </div>
 );
 
-const Countdown = ({ targetDate, walimahDate, meetupDate }) => {
+const Countdown = ({ selectedEvents }) => {
   const [state, setState] = useState(() =>
-    getWeekendPhase(Date.now(), targetDate, walimahDate, meetupDate)
+    getCelebrationPhase(Date.now(), selectedEvents, wedding.events)
   );
 
   useEffect(() => {
     const t = setInterval(() => {
-      setState(getWeekendPhase(Date.now(), targetDate, walimahDate, meetupDate));
+      setState(getCelebrationPhase(Date.now(), selectedEvents, wedding.events));
     }, 1000);
     return () => clearInterval(t);
-  }, [targetDate, walimahDate, meetupDate]);
+  }, [selectedEvents]);
 
   if (state.phase !== 'countdown') {
     return (

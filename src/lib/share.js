@@ -1,16 +1,6 @@
-/**
- * Normalize a guest display string: strip ASCII control characters (turning
- * newlines/tabs into spaces) and trim while preserving Unicode & emojis.
- */
-export const sanitizeGuestName = (guestName) => {
-  if (typeof guestName !== 'string') return '';
-  let cleaned = '';
-  for (const ch of guestName) {
-    const code = ch.codePointAt(0);
-    cleaned += code < 0x20 || code === 0x7f ? ' ' : ch;
-  }
-  return cleaned.replace(/ {2,}/g, ' ').trim();
-};
+import { sanitizeGuestName } from './inviteToken.js';
+
+export { sanitizeGuestName };
 
 /**
  * Copy plain text to the clipboard with a legacy execCommand fallback
@@ -48,20 +38,53 @@ export const copyTextToClipboard = async (text) => {
   }
 };
 
+const formatContactPhone = (phone) => {
+  const clean = String(phone || '').trim();
+  if (!clean) return '';
+  return clean.startsWith('+') ? clean : `+91 ${clean}`;
+};
+
+const formatEventLines = (selectedEvents, wedding) => {
+  const events = selectedEvents?.length ? selectedEvents : wedding?.events || [];
+  return events
+    .map((ev) => `• *${ev.title}:* ${ev.dayLabel} ${ev.year} · ${ev.time}`)
+    .join('\n');
+};
+
+const formatInvitationMessageBody = ({ greetingLine, selectedEvents, wedding }) => {
+  const events = selectedEvents?.length ? selectedEvents : wedding?.events || [];
+  const scheduleHeading = events.length === 1 ? '*Event Details:*' : '*Celebration Schedule:*';
+  const eventLines = formatEventLines(events, wedding);
+  const contact = formatContactPhone(wedding.contactPhone);
+
+  return [
+    `${greetingLine}With the blessings of Allah, we warmly invite you & your family to celebrate the wedding of *${wedding.names}*.`,
+    `${scheduleHeading}\n${eventLines}`,
+    `*Venue:* ${wedding.address}\n*Contact:* ${contact}`,
+    'Kindly tap the link above to view your personal invitation & venue directions.',
+  ].join('\n\n');
+};
+
 /**
  * Build the WhatsApp/clipboard share message with the invite URL on line 1
  * so WhatsApp renders the Open Graph preview card for both Copy and Send.
  */
-export const buildHostSharePayload = ({ inviteUrl, guestName, wedding }) => {
+export const buildHostSharePayload = ({ inviteUrl, guestName, selectedEvents, wedding }) => {
   const trimmed = sanitizeGuestName(guestName);
-  const greetingLine = trimmed ? `Assalamu Alaikum ${trimmed},\n\n` : '';
-  const message = `${greetingLine}*Wedding Invitation: ${wedding.names}*\n*Date:* ${wedding.displayDate}\n*Location:* ${wedding.locationShort}`;
+  const greetingLine = trimmed ? `Assalamu Alaikum *${trimmed}*,\n\n` : 'Assalamu Alaikum,\n\n';
+  const message = formatInvitationMessageBody({ greetingLine, selectedEvents, wedding });
   return `${inviteUrl}\n\n${message}`;
 };
 
-export const buildActionShareMessage = ({ wedding }) =>
-  `*Wedding Invitation: ${wedding.names}*\n*Date:* ${wedding.displayDate}\n*Location:* ${wedding.locationShort}`;
+/**
+ * Build the public guest share text and combined URL-first payload for ActionsBar.
+ */
+export const buildActionShareMessage = ({ selectedEvents, wedding }) =>
+  formatInvitationMessageBody({
+    greetingLine: 'Assalamu Alaikum,\n\n',
+    selectedEvents,
+    wedding,
+  });
 
 export const buildActionSharePayload = ({ shareUrl, shareText }) =>
   `${shareUrl}\n\n${shareText}`;
-

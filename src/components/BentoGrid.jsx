@@ -37,8 +37,9 @@ const SectionLabel = ({ icon: Icon, text }) => (
   </div>
 );
 
-const BentoGrid = () => {
+const BentoGrid = ({ selectedEvents }) => {
   const [addressCopied, setAddressCopied] = useState(false);
+  const events = selectedEvents?.length ? selectedEvents : wedding.events;
 
   const handleCopyAddress = async (e) => {
     e.stopPropagation();
@@ -58,11 +59,11 @@ const BentoGrid = () => {
       <BentoCard>
         <SectionLabel icon={Calendar} text="Celebration Events" />
         <div className="space-y-0">
-          {wedding.schedule.map((item, i) => (
-            <div key={i}
+          {events.map((item, i) => (
+            <div key={item.id}
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 py-3 sm:py-4"
               style={{
-                borderBottom: i < wedding.schedule.length - 1 ? '1px solid rgba(212,175,55,0.07)' : 'none',
+                borderBottom: i < events.length - 1 ? '1px solid rgba(212,175,55,0.07)' : 'none',
               }}>
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 {/* Date pill */}
@@ -73,10 +74,10 @@ const BentoGrid = () => {
                     minWidth: '48px'
                   }}>
                   <p className="text-[8px] uppercase tracking-widest font-sans" style={{ color: 'rgba(212,175,55,0.6)' }}>
-                    {item.date.split(' ')[1]}
+                    {item.monthShort}
                   </p>
                   <p className="font-serif text-lg leading-none mt-0.5 gold-gradient-text">
-                    {item.date.split(' ')[0]}
+                    {item.dayNum}
                   </p>
                 </div>
 
@@ -85,7 +86,7 @@ const BentoGrid = () => {
 
                 {/* Event info */}
                 <div className="flex-1 min-w-0">
-                  <p className="font-serif text-lg sm:text-xl leading-tight" style={{ color: '#FAF6EE' }}>{item.event}</p>
+                  <p className="font-serif text-lg sm:text-xl leading-tight" style={{ color: '#FAF6EE' }}>{item.title}</p>
                   <p className="text-[11px] font-sans mt-0.5" style={{ color: 'rgba(250,246,238,0.52)' }}>{item.desc}</p>
                 </div>
               </div>

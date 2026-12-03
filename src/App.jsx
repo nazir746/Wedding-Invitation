@@ -17,6 +17,7 @@ function App() {
   const [petalsEnabled, setPetalsEnabled] = useState(true);
   const [bursts, setBursts] = useState([]);
   const [hostGuest, setHostGuest] = useState(wedding.guest || '');
+  const [hostEventIds, setHostEventIds] = useState(wedding.selectedEventIds);
   const burstIdRef = useRef(0);
   const burstTimersRef = useRef([]);
 
@@ -66,12 +67,19 @@ function App() {
     burstTimersRef.current.push(timer);
   };
 
+  const activeEventIds = wedding.isHostMode ? hostEventIds : wedding.selectedEventIds;
+
   return (
     <div className="min-h-dvh bg-midnight text-cream overflow-x-hidden selection:bg-gold/30">
 
       {isRevealed && <ScrollProgress />}
       {wedding.isHostMode && (
-        <HostShareBar guestName={hostGuest} onChangeGuest={setHostGuest} />
+        <HostShareBar
+          guestName={hostGuest}
+          onChangeGuest={setHostGuest}
+          selectedEventIds={hostEventIds}
+          onChangeEventIds={setHostEventIds}
+        />
       )}
       <Particles />
       <AudioToggle />
@@ -116,7 +124,10 @@ function App() {
           onClick={handleInvitationTap}
           className="relative z-10 mx-auto w-full max-w-xl md:max-w-3xl px-3 sm:px-6 bg-midnight min-h-dvh shadow-2xl shadow-gold/5 md:border-x md:border-gold/10"
         >
-          <InvitationContent guestOverride={wedding.isHostMode ? hostGuest : undefined} />
+          <InvitationContent
+            guestOverride={wedding.isHostMode ? hostGuest : undefined}
+            eventIds={activeEventIds}
+          />
         </div>
       )}
 
@@ -125,6 +136,7 @@ function App() {
           <EnvelopeOverlay
             key="overlay"
             guestOverride={wedding.isHostMode ? hostGuest : undefined}
+            eventIds={activeEventIds}
             onPrepare={preloadBismillah}
             onStartReveal={handleStartReveal}
             onReveal={() => setIsRevealed(true)}

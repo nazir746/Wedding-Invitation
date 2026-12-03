@@ -1,34 +1,57 @@
 import { useState } from 'react';
-import { Copy, Check, MessageCircle, UserPlus, X } from 'lucide-react';
+import { Copy, Check, MessageCircle, UserPlus, ChevronUp, ChevronDown, Calendar, X } from 'lucide-react';
 import { wedding } from '../weddingConfig';
-import {
-  buildHostSharePayload,
-  copyTextToClipboard,
-  sanitizeGuestName,
-} from '../lib/share';
+import { ALL_EVENT_IDS, getSelectedEvents, buildInviteUrl, sanitizeGuestName } from '../lib/events';
+import { buildHostSharePayload, copyTextToClipboard } from '../lib/share';
 
-const buildGuestInviteUrl = (guestName) => {
+const buildGuestInviteUrl = (guestName, selectedEventIds) => {
   if (typeof window === 'undefined') return '';
-  const url = new URL('/', window.location.origin);
-  const trimmed = sanitizeGuestName(guestName);
-  if (trimmed) url.searchParams.set('guest', trimmed);
-  return url.toString();
+  return buildInviteUrl({
+    origin: window.location.origin,
+    pathname: window.location.pathname,
+    guestName,
+    selectedEventIds,
+    allEventIds: ALL_EVENT_IDS,
+  });
 };
 
-const HostShareBar = ({ guestName, onChangeGuest }) => {
+const HostShareBar = ({
+  guestName,
+  onChangeGuest,
+  selectedEventIds = ALL_EVENT_IDS,
+  onChangeEventIds,
+}) => {
   const [copied, setCopied] = useState(false);
-  const [hidden, setHidden] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
-  if (hidden) return null;
-
+  const selectedEvents = getSelectedEvents(selectedEventIds);
+  const isAllSelected = selectedEvents.length === ALL_EVENT_IDS.length;
   const trimmed = sanitizeGuestName(guestName);
-  const inviteUrl = buildGuestInviteUrl(trimmed);
+  const inviteUrl = buildGuestInviteUrl(trimmed, selectedEventIds);
+
   const sharePayload = buildHostSharePayload({
     inviteUrl,
     guestName: trimmed,
+    selectedEvents,
     wedding,
   });
   const waUrl = `https://wa.me/?text=${encodeURIComponent(sharePayload)}`;
+
+  const toggleEvent = (id) => {
+    if (!onChangeEventIds) return;
+    const exists = selectedEventIds.includes(id);
+    if (exists) {
+      // Keep at least one date/function selected so the invitation is never empty
+      if (selectedEventIds.length === 1) return;
+      onChangeEventIds(ALL_EVENT_IDS.filter((item) => item !== id && selectedEventIds.includes(item)));
+    } else {
+      onChangeEventIds(ALL_EVENT_IDS.filter((item) => item === id || selectedEventIds.includes(item)));
+    }
+  };
+
+  const selectAll = () => {
+    onChangeEventIds?.(ALL_EVENT_IDS);
+  };
 
   const handleCopy = async () => {
     if (await copyTextToClipboard(sharePayload)) {
@@ -37,31 +60,55 @@ const HostShareBar = ({ guestName, onChangeGuest }) => {
     }
   };
 
+  if (collapsed) {
+    return (
+      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[85]">
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          className="flex items-center gap-2 px-4 py-2 rounded-full text-[11px] font-sans uppercase tracking-[0.18em] text-gold shadow-xl"
+          style={{
+            background: 'rgba(18, 14, 6, 0.96)',
+            border: '1px solid rgba(212, 175, 55, 0.42)',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.7)',
+          }}
+        >
+          <UserPlus size={13} />
+          <span>Host Share ({selectedEvents.length}/{ALL_EVENT_IDS.length})</span>
+          <ChevronDown size={14} />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[85] w-[calc(100%-1.5rem)] max-w-md">
       <div
         className="rounded-2xl p-3.5 shadow-2xl"
         style={{
-          background: 'rgba(18, 14, 6, 0.96)',
+          background: 'rgba(18, 14, 6, 0.97)',
           border: '1px solid rgba(212, 175, 55, 0.38)',
-          boxShadow: '0 16px 40px rgba(0,0,0,0.75)',
+          boxShadow: '0 16px 40px rgba(0,0,0,0.8)',
         }}
       >
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] font-sans text-gold/80">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] font-sans text-gold/85">
             <UserPlus size={12} />
             <span>Private Host Link Builder</span>
           </div>
           <button
             type="button"
-            onClick={() => setHidden(true)}
-            aria-label="Hide host share builder"
-            className="text-gold/50 hover:text-gold p-0.5"
+            onClick={() => setCollapsed(true)}
+            aria-label="Minimize host share builder"
+            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-sans text-gold/60 hover:text-gold px-1.5 py-0.5 rounded"
           >
-            <X size={14} />
+            <span>Preview</span>
+            <ChevronUp size={14} />
           </button>
         </div>
 
+        {/* Guest Name + Copy + Send */}
         <div className="flex gap-2">
           <div className="relative flex-1 min-w-0">
             <input
@@ -114,6 +161,62 @@ const HostShareBar = ({ guestName, onChangeGuest }) => {
             <MessageCircle size={13} />
             <span>Send</span>
           </a>
+        </div>
+
+        {/* Date / Function Selector */}
+        <div className="mt-2.5 pt-2.5" style={{ borderTop: '1px solid rgba(212, 175, 55, 0.14)' }}>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="flex items-center gap-1 text-[9px] uppercase tracking-[0.2em] font-sans text-gold/70">
+              <Calendar size={10} />
+              <span>Select Dates / Functions</span>
+            </span>
+            {!isAllSelected && (
+              <button
+                type="button"
+                onClick={selectAll}
+                className="text-[9px] uppercase tracking-widest font-sans text-gold/80 hover:text-gold underline"
+              >
+                Select All
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            {wedding.events.map((ev) => {
+              const active = selectedEventIds.includes(ev.id);
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => toggleEvent(ev.id)}
+                  aria-pressed={active}
+                  className="px-2.5 py-1.5 rounded-lg text-left transition-all"
+                  style={{
+                    background: active ? 'rgba(212, 175, 55, 0.16)' : 'rgba(255, 255, 255, 0.02)',
+                    border: active
+                      ? '1px solid rgba(212, 175, 55, 0.5)'
+                      : '1px solid rgba(212, 175, 55, 0.14)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className="text-[10px] font-sans font-medium"
+                      style={{ color: active ? '#F5E6A3' : 'rgba(250, 246, 238, 0.45)' }}
+                    >
+                      {ev.shortDate}
+                    </span>
+                    {active && <Check size={10} className="text-gold flex-shrink-0" />}
+                  </div>
+                  <p
+                    className="text-[10px] font-sans truncate"
+                    style={{ color: active ? 'rgba(250, 246, 238, 0.88)' : 'rgba(250, 246, 238, 0.38)' }}
+                  >
+                    {ev.shortLabel}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <p className="mt-2 text-[10px] font-sans truncate text-cream/45" title={inviteUrl}>
